@@ -1,7 +1,7 @@
 import pytest
 import requests
 
-from phenoshift.gbif import SpeciesNotFoundError, LowConfidenceMatchError, InvalidNameError
+from phenoshift.gbif import SpeciesNotFoundError, LowConfidenceMatchError, InvalidNameError, NoOccurrencesFoundError
 from phenoshift.gbif import parse_taxon, build_species_match_parameters, resolve_name, parse_occurrences
 from phenoshift.models import Taxon
 
@@ -106,9 +106,19 @@ def test_parse_occurrences_returns_one_valid():
     assert len(occurrence_report.occurrences) == 1
 
 def test_parse_occurrences_returns_valid_missing_stats():
-    data = make_occurrence_data(month=None)
+    data = make_occurrence_data(month=None) + make_occurrence_data()
     occurrence_report = parse_occurrences(records=data)
-    assert len(occurrence_report.occurrences) == 0
+    assert len(occurrence_report.occurrences) == 1
     assert occurrence_report.invalid_stats["year"] == 0
     assert occurrence_report.invalid_stats["day"] == 0
     assert occurrence_report.invalid_stats["month"] == 1
+    
+def test_parse_occurrences_raises_no_occurrences_error():
+    data = make_occurrence_data(month=None)
+    with pytest.raises(NoOccurrencesFoundError):
+        parse_occurrences(records=data)
+
+def test_mean_coordinates_per_occurrence_report():
+    data = make_occurrence_data()
+    report = parse_occurrences(records=data)
+    assert report.mean_coordinates == (62.1, 24.5)

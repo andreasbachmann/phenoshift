@@ -6,6 +6,7 @@ from rich import box
 from phenoshift.models import YearReport
 from phenoshift.gbif import GBIFError, resolve_name, fetch_occurrences
 from phenoshift.pheno import get_yearly_emergence_day_reports
+from phenoshift.weather import fetch_spring_temperatures
 
 
 @click.command()
@@ -28,23 +29,32 @@ def main(name, country, start_year, end_year) -> None:
             report = fetch_occurrences(taxon=taxon, country=country,
                                    start_year=start_year,
                                    end_year=end_year)
-        console.print(f"> received {len(report.occurrences)} occurrences for {taxon.canonical_name} "
+            console.print(f"> received {len(report.occurrences)} occurrences for {taxon.canonical_name} "
                       f"in {country} between the years {start_year} and {end_year}")
 
-        year_reports = get_yearly_emergence_day_reports(occurrences=report.occurrences)
-        console.print(f"> calculated annual emergence days (10-th percentile)\n")
-        print_year_reports(year_reports=year_reports, console=console)
+            status.update("calculating emergence days")
+            year_reports = get_yearly_emergence_day_reports(occurrences=report.occurrences)
+            console.print(f"> calculated annual emergence days (10-th percentile)")
+
+            status.update("fetching weather data")
+            latitude, longitude = report.mean_coordinates
+            spring_temperatures = fetch_spring_temperatures(latitude=latitude, longitude=longitude,
+                                                        start_year=start_year, end_year=end_year)
+            console.print(f"> received weather data\n")
+            
+        print_year_reports(year_reports=year_reports, console=console, temperatures=spring_temperatures)
 
     except GBIFError as err:
         raise click.ClickException(str(err))
     
-def print_year_reports(console: Console, year_reports: list[YearReport]):
+def print_year_reports(console: Console, year_reports: list[YearReport], temperatures: dict[int, float]):
     table = Table(title="[blue]Annual Emergence Day", box=box.SIMPLE_HEAD,
                   row_styles=["none", "dim"])
     table.add_column("Year")
     table.add_column("Emergence Day")
+    table.add_column("Spring Temp (°C)")
     table.add_column("Sample Size")
     for report in year_reports:
         emergence_text = "none" if report.emergence_day is None else f"{report.emergence_day:.0f}"
-        table.add_row(str(report.year), emergence_text, str(report.observation_count))
+        table.add_row(str(report.year), emergence_text, str(temperatures[report.year]), str(report.observation_count))
     console.print(table)
