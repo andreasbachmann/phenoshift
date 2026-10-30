@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 import datetime
-
+from statistics import mean
 
 @dataclass(frozen=True)
 class Taxon:
@@ -32,7 +32,12 @@ class Occurrence:
 class OccurrenceReport:
     occurrences:        list[Occurrence]
     invalid_stats:      dict
-
+    
+    @property
+    def mean_coordinates(self) -> tuple[float, float]:
+        latitude_values = [occ.latitude for occ in self.occurrences]
+        longitude_values = [occ.longitude for occ in self.occurrences]
+        return round(mean(latitude_values), 1), round(mean(longitude_values), 1)
 
 @dataclass(frozen=True)
 class YearReport:
