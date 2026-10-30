@@ -8,7 +8,7 @@ GBIF_MATCH_SPECIES_API_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SEARCH_OCCURRENCE_API_URL = "https://api.gbif.org/v1/occurrence/search"
 MIN_CONFIDENCE = 80
 PAGE_SIZE = 300
-MAX_RECORDS_TO_FETCH = 10000
+MAX_RECORDS_PER_YEAR = 300
 USER_AGENT = "phenoshift/0.1.0 (contact: github.prolonged@turinturambar.com)"
 
 class GBIFError(Exception):
@@ -26,25 +26,27 @@ class LowConfidenceMatchError(GBIFError):
 def fetch_occurrences(taxon: Taxon, country: str,
                     start_year: int, end_year: int) -> OccurrenceReport:
 
-    offset = 0
+    
     records = []
     with requests.session() as session:
         session.headers.update({"User-Agent": USER_AGENT})
-        while offset < MAX_RECORDS_TO_FETCH:
-            params = build_occurrences_search_parameters(taxon_key=taxon.taxon_key,
-                                                        country=country,
-                                                        start_year=start_year,
-                                                        end_year=end_year,
-                                                        offset=offset)
-            response = session.get(url=GBIF_SEARCH_OCCURRENCE_API_URL, params=params, timeout=30)
-            response.raise_for_status()
-            data = response.json()
-            
-            records.extend(data["results"])
-            offset += len(data["results"])
+        for year in range(start_year, end_year + 1):
+            offset = 0
+            while offset < MAX_RECORDS_PER_YEAR:
+                params = build_occurrences_search_parameters(
+                    taxon_key=taxon.taxon_key,
+                    country=country,
+                    year=year,
+                    offset=offset)
+                response = session.get(url=GBIF_SEARCH_OCCURRENCE_API_URL, params=params, timeout=30)
+                response.raise_for_status()
+                data = response.json()
+                
+                records.extend(data["results"])
+                offset += len(data["results"])
 
-            if data["endOfRecords"]:
-                break
+                if data["endOfRecords"]:
+                    break
 
     return parse_occurrences(records=records)
 
@@ -94,14 +96,13 @@ def resolve_name(name: str) -> Taxon:
     return parse_taxon(data=data)
 
 def build_occurrences_search_parameters(taxon_key: int, country: str,
-                                      start_year: int, end_year: int,
-                                      offset: int,) -> dict:
+                                        year: int, offset: int,) -> dict:
     """Builds the params dict to hand off to requests.get,
         with all necessary filters for the occurrences search"""
     parameters = {}
     parameters["taxonKey"]          = taxon_key
     parameters["country"]           = country
-    parameters["eventDate"]         = f"{start_year},{end_year}"
+    parameters["year"]              = year
     parameters["occurrenceStatus"]  = "PRESENT"
     parameters["basisOfRecord"]     = ["OBSERVATION", "HUMAN_OBSERVATION", "MACHINE_OBSERVATION"]
     parameters["hasCoordinate"]     = True
