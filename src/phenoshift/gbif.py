@@ -23,9 +23,11 @@ class SpeciesNotFoundError(GBIFError):
 class LowConfidenceMatchError(GBIFError):
     pass
 
+class NoOccurrencesFoundError(GBIFError):
+    pass
+
 def fetch_occurrences(taxon: Taxon, country: str,
                     start_year: int, end_year: int) -> OccurrenceReport:
-
     
     records = []
     with requests.session() as session:
@@ -79,6 +81,9 @@ def parse_occurrences(records: list[dict]) -> OccurrenceReport:
                                       year=year, month=month, day=day,
                                       issues=issues)
         valid_occurrences.append(valid_occurrence)
+        
+    if len(valid_occurrences) == 0:
+        raise NoOccurrencesFoundError("No available occurrences for this search found")
 
     report = OccurrenceReport(occurrences=valid_occurrences,
                               invalid_stats=invalid_occurrence_stats)
