@@ -1,6 +1,7 @@
 import click
 from rich.console import Console
 from rich.table import Table
+from rich import box
 
 from phenoshift.models import YearReport
 from phenoshift.gbif import GBIFError, resolve_name, fetch_occurrences
@@ -38,13 +39,12 @@ def main(name, country, start_year, end_year) -> None:
         raise click.ClickException(str(err))
     
 def print_year_reports(console: Console, year_reports: list[YearReport]):
-    table = Table(title="Annual Emergence Day")
+    table = Table(title="[blue]Annual Emergence Day", box=box.SIMPLE_HEAD,
+                  row_styles=["none", "dim"])
     table.add_column("Year")
     table.add_column("Emergence Day")
     table.add_column("Sample Size")
-    table.add_column("Low Resolution Flag")
     for report in year_reports:
         emergence_text = "none" if report.emergence_day is None else f"{report.emergence_day:.0f}"
-        table.add_row(str(report.year), emergence_text,
-                      str(report.observation_count), str(report.low_resolution))
+        table.add_row(str(report.year), emergence_text, str(report.observation_count))
     console.print(table)
