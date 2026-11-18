@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-import datetime
 from statistics import mean
 
 @dataclass(frozen=True)
@@ -13,35 +12,35 @@ class Taxon:
 
 
 @dataclass(frozen=True)
-class Occurrence:
-    taxon_key:          int
-    country:            str
-    latitude:           float
-    longitude:          float
-    year:               int
-    month:              int
-    day:                int
-    issues:             list[str]
-
-    @property
-    def day_of_year(self) -> int:
-        return datetime.date(year=self.year, month=self.month, day=self.day).timetuple().tm_yday
-
-
-@dataclass(frozen=True)
 class OccurrenceReport:
-    occurrences:        list[Occurrence]
-    invalid_stats:      dict
+    sighting_days_by_year: dict[int, list[int]]
+    coordinates: set[tuple[float, float]]
     
     @property
     def mean_coordinates(self) -> tuple[float, float]:
-        latitude_values = [occ.latitude for occ in self.occurrences]
-        longitude_values = [occ.longitude for occ in self.occurrences]
+        latitude_values = [coord[0] for coord in self.coordinates]
+        longitude_values = [coord[1] for coord in self.coordinates]
         return round(mean(latitude_values), 1), round(mean(longitude_values), 1)
+    
+    @property
+    def total_occurrences(self) -> int:
+        total = []
+        for days in self.sighting_days_by_year.values():
+            total.extend(days)
+        return len(total)
+
 
 @dataclass(frozen=True)
 class YearReport:
     year:               int
     emergence_day:      float | None
     observation_count:  int
-    low_resolution:     bool
+    
+@dataclass(frozen=True)
+class ShiftReport:
+    temperatures:       list[float]
+    emergence_days:     list[int]
+    slope:              float
+    intercept:          float
+    correlation:        float
+    n_years:            int

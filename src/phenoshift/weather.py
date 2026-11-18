@@ -24,7 +24,7 @@ def fetch_spring_temperatures(latitude: float, longitude: float,
             params = build_meteo_archive_parameters(latitude=latitude,
                                                     longitude=longitude,
                                                     start_date=f"{year}-03-01",
-                                                    end_date=f"{year}-05-31")
+                                                    end_date=f"{year}-04-15")
             response = session.get(url=OPEN_METEO_ARCHIVE_API_URL, params=params, timeout=30)
             response.raise_for_status()
             weather_data = response.json()

@@ -29,25 +29,31 @@ def make_taxon_data(taxon_key: int = 2433753,
     }
     return taxon_data
 
-def make_occurrence_data(taxon_key: int = 2433753,
-                         country: str = "DE",
-                         decimal_latitude: float = 62.130396,
-                         decimal_longitude: float = 24.511324,
-                         year: int = 2026,
-                         month: int = 1,
-                         day: int = 1,
-                         issues: list[str] = ["TAXON_CONCEPT_ID_NOT_FOUND"]):
-    occurrence_data = [{
-        "taxonKey":         taxon_key,
-        "countryCode":      country,
-        "decimalLatitude":  decimal_latitude,
-        "decimalLongitude": decimal_longitude,
-        "year":             year,
-        "month":            month,
-        "day":              day,
-        "issues":           issues
-        }]
-    return occurrence_data
+def make_gbif_data_by_year(
+    start_year: int = 2020,
+    end_year: int = 2026,
+    decimal_latitude: float = 51.82,
+    decimal_longitude: float = 7.16,
+    day: int = 20,
+    count: int = 5
+    ) -> dict[int, dict]:
+    gbif_data = {}
+    for year in range(start_year, end_year + 1):
+        gbif_data[year] = {
+            "results": [
+                {
+                    "decimalLatitude": decimal_latitude,
+                    "decimalLongitude": decimal_longitude
+                }
+            ],
+            "facets": [
+                {
+                    "field": "START_DAY_OF_YEAR",
+                    "counts": [{"name": str(day), "count": count}]
+                }
+            ]
+        }
+    return gbif_data
 
 #   --- tests   ---
 def test_parse_taxon_raises_species_not_found_error_match_type():
@@ -101,24 +107,17 @@ def test_resolve_name_returns_valid_taxon(monkeypatch):
                           confidence=99)
 
 def test_parse_occurrences_returns_one_valid():
-    data = make_occurrence_data()
-    occurrence_report = parse_occurrences(records=data) 
-    assert len(occurrence_report.occurrences) == 1
-
-def test_parse_occurrences_returns_valid_missing_stats():
-    data = make_occurrence_data(month=None) + make_occurrence_data()
-    occurrence_report = parse_occurrences(records=data)
-    assert len(occurrence_report.occurrences) == 1
-    assert occurrence_report.invalid_stats["year"] == 0
-    assert occurrence_report.invalid_stats["day"] == 0
-    assert occurrence_report.invalid_stats["month"] == 1
+    data = make_gbif_data_by_year()
+    report = parse_occurrences(raw_data_by_year=data)
+    assert report.sighting_days_by_year[2026] == [20, 20, 20, 20, 20]
+    assert report.total_occurrences == 35
     
 def test_parse_occurrences_raises_no_occurrences_error():
-    data = make_occurrence_data(month=None)
+    data = {2026: {"results": [], "facets": []}}
     with pytest.raises(NoOccurrencesFoundError):
-        parse_occurrences(records=data)
+        parse_occurrences(raw_data_by_year=data)
 
 def test_mean_coordinates_per_occurrence_report():
-    data = make_occurrence_data()
-    report = parse_occurrences(records=data)
-    assert report.mean_coordinates == (62.1, 24.5)
+    data = make_gbif_data_by_year()
+    report = parse_occurrences(raw_data_by_year=data)
+    assert report.mean_coordinates == (51.8, 7.2)
