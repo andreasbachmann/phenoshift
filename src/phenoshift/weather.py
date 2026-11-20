@@ -4,6 +4,8 @@ import json
 
 import requests
 
+from phenoshift.cache import load_cache, save_cache
+
 OPEN_METEO_ARCHIVE_API_URL = "https://archive-api.open-meteo.com/v1/archive"
 USER_AGENT = "phenoshift/0.1.0 (contact: github.prolonged@turinturambar.com)"
 CACHE_FILE = Path(".weather_cache.json")
@@ -14,9 +16,9 @@ def fetch_spring_temperatures(latitude: float, longitude: float,
     with requests.session() as session:
         session.headers.update({"User-Agent": USER_AGENT})
         mean_spring_temperature_by_year = {}
-        cache = load_cache()
+        cache = load_cache(CACHE_FILE)
         for year in range(start_year, end_year + 1):
-            cache_key = f"{year},{latitude},{longitude}" 
+            cache_key = f"{year},{latitude},{longitude}"
             if cache.get(cache_key) is not None:
                 mean_spring_temperature_by_year[year] = cache[cache_key]
                 continue
@@ -33,7 +35,7 @@ def fetch_spring_temperatures(latitude: float, longitude: float,
             
             cache[cache_key] = mean_spring_temperature
             
-        save_cache(data=cache)
+        save_cache(data=cache, cache_file=CACHE_FILE)
             
     return mean_spring_temperature_by_year
 
@@ -56,18 +58,3 @@ def parse_mean_spring_temperature(data: dict) -> float:
     temperatures = data["daily"].get("temperature_2m_mean")
     valid_temperatures = [temp for temp in temperatures if temp is not None]
     return round(mean(valid_temperatures), 1)
-
-def save_cache(data: dict, cache_file: Path = CACHE_FILE):
-    """Saves cache to disk"""
-    with open(cache_file, mode="w", encoding="UTF-8") as file:
-        json.dump(data, file, indent=2, sort_keys=True)
-    
-
-def load_cache(cache_file: Path = CACHE_FILE) -> dict:
-    """Load cache if already existing, otherwise return empty cache"""
-    if not cache_file.exists():
-        return {}
-        
-    with open(cache_file, mode="r", encoding="UTF-8") as file:
-        weather_cache = json.load(file)     
-    return weather_cache

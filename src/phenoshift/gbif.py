@@ -1,15 +1,19 @@
 from itertools import repeat
+from pathlib import Path
 
+import time
 import requests
 
 from phenoshift.models import Taxon, OccurrenceReport
+from phenoshift.cache import load_cache, save_cache
 
 GBIF_MATCH_SPECIES_API_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SEARCH_OCCURRENCE_API_URL = "https://api.gbif.org/v1/occurrence/search"
 MIN_CONFIDENCE = 80
-PAGE_SIZE = 300
+PAGE_SIZE = 100
 MAX_PAGES_PER_YEAR = 5
 USER_AGENT = "phenoshift/0.1.0 (contact: github.prolonged@turinturambar.com)"
+CACHE_FILE = Path(".occurrence_cache.json")
 
 class GBIFError(Exception):
     pass
@@ -30,17 +34,35 @@ def fetch_occurrences(taxon: Taxon, country: str,
                     start_year: int, end_year: int) -> OccurrenceReport:
     
     raw_data_by_year = {}
+    cache = load_cache(CACHE_FILE)
     with requests.session() as session:
         session.headers.update({"User-Agent": USER_AGENT})
-        for year in range(start_year, end_year + 1):
-            params = build_occurrences_search_parameters(
-                taxon_key=taxon.taxon_key,
-                country=country,
-                year=year)
-            response = session.get(url=GBIF_SEARCH_OCCURRENCE_API_URL, params=params, timeout=30)
-            response.raise_for_status()
-            data = response.json()
-            raw_data_by_year[year] = data
+        try:
+            for year in range(start_year, end_year + 1):
+                cache_key = f"{taxon.taxon_key},{country},{year}"
+                if cache.get(cache_key) is not None:
+                    raw_data_by_year[year] = cache[cache_key]
+                    continue
+                params = build_occurrences_search_parameters(
+                    taxon_key=taxon.taxon_key,
+                    country=country,
+                    year=year)
+                response = session.get(url=GBIF_SEARCH_OCCURRENCE_API_URL, params=params, timeout=30)
+                response.raise_for_status()
+                data = response.json()
+                slim_results = []
+                for res in data["results"]:
+                    slim = {
+                        "decimalLatitude": res["decimalLatitude"],
+                        "decimalLongitude": res["decimalLongitude"]
+                    }
+                    slim_results.append(slim)
+                slim_data = {"results": slim_results, "facets": data["facets"]}
+                raw_data_by_year[year] = slim_data
+                cache[cache_key] = slim_data
+                time.sleep(0.2)
+        finally:
+            save_cache(data=cache, cache_file=CACHE_FILE)
 
     return parse_occurrences(raw_data_by_year=raw_data_by_year)
 
@@ -92,6 +114,7 @@ def build_occurrences_search_parameters(taxon_key: int, country: str,
     parameters["occurrenceStatus"]  = "PRESENT"
     parameters["basisOfRecord"]     = ["OBSERVATION", "HUMAN_OBSERVATION", "MACHINE_OBSERVATION"]
     parameters["hasCoordinate"]     = True
+    parameters["hasGeospatialIssue"] = False
     parameters["facet"]             = "startDayOfYear"
     parameters["facetLimit"]        = 366
     parameters["limit"]             = PAGE_SIZE

@@ -11,3 +11,4 @@ wheels/
 
 AGENTS.md
 .weather_cache.json
+.occurrence_cache.json
