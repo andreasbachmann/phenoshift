@@ -4,9 +4,10 @@ from rich.table import Table
 from rich.panel import Panel
 from rich import box
 from matplotlib import pyplot as plt
-from statistics import mean
+from statistics import mean, StatisticsError
 from datetime import date, timedelta
 from pathlib import Path
+import requests
 
 from phenoshift.models import AnnualEmergence, PhenologyShift, Taxon
 from phenoshift.gbif import GBIFError, resolve_name, fetch_occurrences
@@ -19,15 +20,15 @@ from phenoshift.weather import fetch_spring_temperatures
 
 PLOTS_DIR = Path("plots")
 WARMING_COLORS = [
-    "#08306b",
-    "#2171b5",
+    "#1d6fb8",
+    "#3b8fd9",
     "#6baed6",
-    "#c6dbef",
-    "#f7f7f7",
+    "#abd0e6",
+    "#e8e8e8",
     "#fcbba1",
     "#fb6a4a",
-    "#cb181d",
-    "#67000d",
+    "#e6392e",
+    "#c1121f",
 ]
 
 
@@ -53,9 +54,11 @@ WARMING_COLORS = [
 @click.option(
     "--end-year", type=int, required=True, help="The ending year for the search range"
 )
-def main(name, country, start_year, end_year) -> None:
+@click.option("--plot", is_flag=True, help="Whether to also generate a plot")
+def main(name, country, start_year, end_year, plot) -> None:
     console = Console()
     try:
+        country = validate_inputs(country, start_year, end_year)
         with console.status("resolving name", spinner="earth") as status:
             taxon = resolve_name(name=name)
             console.print(
@@ -84,6 +87,9 @@ def main(name, country, start_year, end_year) -> None:
                 start_year=start_year,
                 end_year=end_year,
             )
+            console.print(
+                f"> fetched spring temperatures from Mar 01 to Apr 15 at {latitude}, {longitude} (lat, lon)"
+            )
             phenology_shift = calculate_phenology_shift(
                 annual_emergences=annual_emergences,
                 spring_temperatures=spring_temperatures,
@@ -95,11 +101,20 @@ def main(name, country, start_year, end_year) -> None:
                 temperatures=spring_temperatures,
                 phenology_shift=phenology_shift,
             )
-
-        plot_results(taxon=taxon, phenology_shift=phenology_shift)
+        if plot:
+            filepath = plot_results(taxon=taxon, phenology_shift=phenology_shift)
+            console.print(f"> saved the plot at {filepath}")
 
     except (GBIFError, TooFewValidYearsError) as err:
         raise click.ClickException(str(err))
+    except StatisticsError as err:
+        raise click.ClickException(f"Couldn't calculate statistics: {err}")
+    except requests.HTTPError as err:
+        if err.response is not None and err.response.status_code == 400:
+            raise click.ClickException(f"Incorrect country code: {err}")    
+        raise click.ClickException(f"API request failed: {err}")
+    except requests.RequestException as err:
+        raise click.ClickException(f"Network error: {err}") 
 
 
 def display_results(
@@ -122,7 +137,7 @@ def display_results(
     table.add_column("year")
     table.add_column("spring temp °C (offset)")
     table.add_column("emergence day timeline")
-    table.add_column("occurrence count")
+    table.add_column("occurrence count", justify="right")
 
     for annual_emergence in annual_emergences:
         temperature = temperatures[annual_emergence.year]
@@ -132,16 +147,19 @@ def display_results(
         )
 
         row_year = f"{annual_emergence.year}"
-        row_temp = (
-            f"[{color}]█[/{color}]   {temperature:.1f}   ({temperature_offset:+.1f})"
-        )
+        row_temp = f"[{color}]█[/{color}]   {temperature:5.1f}   ({round(temperature_offset, 1) + 0.0:+5.1f})"
         row_timeline = f"[dim]{' ' * 20}no data[/dim]"
         if annual_emergence.emergence_day is not None:
-            position = round(
-                (annual_emergence.emergence_day - min_day) / (max_day - min_day) * 40
-            )
+            if max_day == min_day:
+                position = 20
+            else:
+                position = round(
+                    (annual_emergence.emergence_day - min_day)
+                    / (max_day - min_day)
+                    * 40
+                )
             row_timeline = f"{' ' * position}[{color}]●[/{color}] {format_day_of_year(annual_emergence.year, annual_emergence.emergence_day)}"
-        row_count = f"{annual_emergence.observation_count}"
+        row_count = f"{annual_emergence.observation_count:,}"
         table.add_row(row_year, row_temp, row_timeline, row_count)
 
     shift_rate = f"{phenology_shift.slope:+.1f} days / °C"
@@ -166,7 +184,7 @@ def format_day_of_year(year: int, day_of_year: float) -> str:
     return day.strftime("%b %d")
 
 
-def plot_results(taxon: Taxon, phenology_shift: PhenologyShift):
+def plot_results(taxon: Taxon, phenology_shift: PhenologyShift) -> Path:
 
     sorted_temps = sorted(phenology_shift.temperatures)
     predicted_days = [
@@ -193,4 +211,20 @@ def plot_results(taxon: Taxon, phenology_shift: PhenologyShift):
     filename = f"{taxon.canonical_name.lower().replace(' ', '_')}_phenoshift.png"
     filepath = PLOTS_DIR / filename
     plt.savefig(filepath, dpi=300, bbox_inches="tight")
-    plt.show()
+    plt.close()
+    return filepath
+
+
+def validate_inputs(country: str, start_year: int, end_year:  int) -> str:
+    country = country.strip().upper()
+    if len(country) != 2 or not country.isalpha():
+        raise click.ClickException(
+            f"Invalid country code: {country}. Please provide a valid two-letter ISO country code like 'DE'"
+        )
+    if start_year > end_year:
+        raise click.ClickException(
+            f"Start year {start_year} cannot be later than end year {end_year}"
+        )
+    if end_year > date.today().year:
+        raise click.ClickException(f"End year {end_year} cannot be in the future")
+    return country
