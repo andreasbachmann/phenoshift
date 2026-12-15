@@ -74,7 +74,7 @@ def _slim_occurrence_data(data: dict) -> dict:
             "decimalLongitude": res.get("decimalLongitude"),
         }
         if None in slim.values():
-           continue
+            continue
         slim_results.append(slim)
     return {"results": slim_results, "facets": data["facets"]}
 
