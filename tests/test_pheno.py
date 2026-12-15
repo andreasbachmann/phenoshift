@@ -1,34 +1,47 @@
 import pytest
 
-from phenoshift.pheno import get_yearly_emergence_day_reports, get_shift_report, MIN_OBSERVATIONS, TooFewValidYearsError
-from phenoshift.models import YearReport
+from phenoshift.pheno import (
+    calculate_annual_emergences,
+    calculate_phenology_shift,
+    MIN_OBSERVATIONS,
+    TooFewValidYearsError,
+)
+from phenoshift.models import AnnualEmergence
 
-def make_year_report(
-    year: int = 2026,
-    emergence_day: int = 100,
-    observation_count: int = 50
-    ) -> YearReport:
-    report = YearReport(
-        year=year,
-        emergence_day=emergence_day,
-        observation_count=observation_count)
-    return report
 
-def test_yearly_emergence_day_reports_too_few_observations():
+def create_annual_emergence(
+    year: int = 2026, emergence_day: float = 100.0, observation_count: int = 50
+) -> AnnualEmergence:
+    annual_emergence = AnnualEmergence(
+        year=year, emergence_day=emergence_day, observation_count=observation_count
+    )
+    return annual_emergence
+
+
+def test_annual_emergence_handles_too_few_observations():
     sighting_day_by_years = {2026: [1] * (MIN_OBSERVATIONS - 1)}
-    report = get_yearly_emergence_day_reports(sighting_days_by_year=sighting_day_by_years)
-    assert report[0].emergence_day is None
- 
-def test_yearly_emergence_day_reports_valid():
-    sighting_day_by_year = {2026: [1] * MIN_OBSERVATIONS}
-    report = get_yearly_emergence_day_reports(sighting_days_by_year=sighting_day_by_year)
-    assert isinstance(report[0].emergence_day, float)
+    annual_emergences = calculate_annual_emergences(
+        sighting_days_by_year=sighting_day_by_years
+    )
+    assert annual_emergences[0].emergence_day is None
 
-def test_get_shift_report():
-    year_reports = [make_year_report(year=2024),
-                    make_year_report(year=2025),
-                    make_year_report(year=2026, emergence_day=None)]
+
+def test_annual_emergence_reports_valid_emergence_day():
+    sighting_day_by_year = {2026: [1] * MIN_OBSERVATIONS}
+    annual_emergences = calculate_annual_emergences(
+        sighting_days_by_year=sighting_day_by_year
+    )
+    assert isinstance(annual_emergences[0].emergence_day, float)
+
+
+def test_calculate_phenology_shift_raises_on_too_few_valid_years():
+    annual_emergences = [
+        create_annual_emergence(year=2024),
+        create_annual_emergence(year=2025),
+        create_annual_emergence(year=2026, emergence_day=None),
+    ]
     spring_temperatures = {2024: 4.0, 2025: 5.0, 2026: 6.0}
     with pytest.raises(TooFewValidYearsError):
-        shift_report = get_shift_report(year_reports=year_reports,
-                                        spring_temperatures=spring_temperatures)
+        calculate_phenology_shift(
+            annual_emergences=annual_emergences, spring_temperatures=spring_temperatures
+        )

@@ -8,64 +8,114 @@ from statistics import mean
 from datetime import date, timedelta
 from pathlib import Path
 
-from phenoshift.models import YearReport, ShiftReport, Taxon
+from phenoshift.models import AnnualEmergence, PhenologyShift, Taxon
 from phenoshift.gbif import GBIFError, resolve_name, fetch_occurrences
-from phenoshift.pheno import get_yearly_emergence_day_reports, get_shift_report, TooFewValidYearsError
+from phenoshift.pheno import (
+    calculate_annual_emergences,
+    calculate_phenology_shift,
+    TooFewValidYearsError,
+)
 from phenoshift.weather import fetch_spring_temperatures
 
 PLOTS_DIR = Path("plots")
 WARMING_COLORS = [
-    "#08306b", "#2171b5", "#6baed6", "#c6dbef",
-    "#f7f7f7", "#fcbba1", "#fb6a4a", "#cb181d",
-    "#67000d"]
+    "#08306b",
+    "#2171b5",
+    "#6baed6",
+    "#c6dbef",
+    "#f7f7f7",
+    "#fcbba1",
+    "#fb6a4a",
+    "#cb181d",
+    "#67000d",
+]
+
 
 @click.command()
-@click.option("--name", type=str,required=True,
-              help="The scientific name of the species of interest (e.g. 'Lutra lutra')")
-@click.option("--country", type=str, required=True,
-              help="The two-letter ISO country code to bound the search to (e.g. 'DE')")
-@click.option("--start-year", type=int, required=True,
-              help="The starting year for the search range")
-@click.option("--end-year", type=int, required=True,
-              help="The ending year for the search range")
+@click.option(
+    "--name",
+    type=str,
+    required=True,
+    help="The scientific name of the species of interest (e.g. 'Lutra lutra')",
+)
+@click.option(
+    "--country",
+    type=str,
+    required=True,
+    help="The two-letter ISO country code to bound the search to (e.g. 'DE')",
+)
+@click.option(
+    "--start-year",
+    type=int,
+    required=True,
+    help="The starting year for the search range",
+)
+@click.option(
+    "--end-year", type=int, required=True, help="The ending year for the search range"
+)
 def main(name, country, start_year, end_year) -> None:
     console = Console()
     try:
         with console.status("resolving name", spinner="earth") as status:
             taxon = resolve_name(name=name)
-            console.print(f"> resolved name: {taxon.canonical_name}, confidence: {taxon.confidence},"
-                          f" match type: {taxon.match_type}")
+            console.print(
+                f"> resolved name: {taxon.canonical_name}, confidence: {taxon.confidence},"
+                f" match type: {taxon.match_type}"
+            )
             status.update("fetching occurrences")
-            report = fetch_occurrences(taxon=taxon, country=country,
-                                   start_year=start_year,
-                                   end_year=end_year)
-            console.print(f"> received {report.total_occurrences} occurrences for {taxon.canonical_name} "
-                      f"in {country} between the years {start_year} and {end_year}")
+            occurrences = fetch_occurrences(
+                taxon=taxon, country=country, start_year=start_year, end_year=end_year
+            )
+            console.print(
+                f"> received {occurrences.total_count} occurrences for {taxon.canonical_name} "
+                f"in {country} between the years {start_year} and {end_year}"
+            )
 
             status.update("calculating emergence days")
-            year_reports = get_yearly_emergence_day_reports(sighting_days_by_year=report.sighting_days_by_year)
+            annual_emergences = calculate_annual_emergences(
+                sighting_days_by_year=occurrences.sighting_days_by_year
+            )
 
             status.update("fetching weather data")
-            latitude, longitude = report.mean_coordinates
-            spring_temperatures = fetch_spring_temperatures(latitude=latitude, longitude=longitude,
-                                                        start_year=start_year, end_year=end_year)
-            shift_report = get_shift_report(year_reports=year_reports, spring_temperatures=spring_temperatures)
-            print_report(console=console, taxon=taxon, year_reports=year_reports,
-                         temperatures=spring_temperatures, shift_report=shift_report)
-        
-        plot_results(taxon=taxon, shift_report=shift_report)
-        
+            latitude, longitude = occurrences.mean_coordinates
+            spring_temperatures = fetch_spring_temperatures(
+                latitude=latitude,
+                longitude=longitude,
+                start_year=start_year,
+                end_year=end_year,
+            )
+            phenology_shift = calculate_phenology_shift(
+                annual_emergences=annual_emergences,
+                spring_temperatures=spring_temperatures,
+            )
+            display_results(
+                console=console,
+                taxon=taxon,
+                annual_emergences=annual_emergences,
+                temperatures=spring_temperatures,
+                phenology_shift=phenology_shift,
+            )
+
+        plot_results(taxon=taxon, phenology_shift=phenology_shift)
 
     except (GBIFError, TooFewValidYearsError) as err:
         raise click.ClickException(str(err))
-    
-def print_report(console: Console, taxon: Taxon, year_reports: list[YearReport],
-                 temperatures: dict[int, float], shift_report: ShiftReport) -> None:
-    
+
+
+def display_results(
+    console: Console,
+    taxon: Taxon,
+    annual_emergences: list[AnnualEmergence],
+    temperatures: dict[int, float],
+    phenology_shift: PhenologyShift,
+) -> None:
+
     mean_temperature = mean(temperatures.values())
-    max_temperature_offset = max(abs(t - mean_temperature) for t in temperatures.values())
-    
-    days = [r.emergence_day for r in year_reports if r.emergence_day is not None]
+    max_temperature_offset = max(
+        abs(t - mean_temperature) for t in temperatures.values()
+    )
+
+    days = [e.emergence_day for e in annual_emergences if e.emergence_day is not None]
     min_day = min(days)
     max_day = max(days)
     table = Table(box=box.SIMPLE_HEAD)
@@ -73,26 +123,35 @@ def print_report(console: Console, taxon: Taxon, year_reports: list[YearReport],
     table.add_column("spring temp °C (offset)")
     table.add_column("emergence day timeline")
     table.add_column("occurrence count")
-    
-    for report in year_reports:
-        temperature = temperatures[report.year]
-        temperature_offset = temperatures[report.year] - mean_temperature
-        color = get_warming_stripe_color(offset=temperature_offset, max_offset=max_temperature_offset)
 
-        row_year = f"{report.year}"
-        row_temp = f"[{color}]█[/{color}]   {temperature:.1f}   ({temperature_offset:+.1f})"
+    for annual_emergence in annual_emergences:
+        temperature = temperatures[annual_emergence.year]
+        temperature_offset = temperatures[annual_emergence.year] - mean_temperature
+        color = get_warming_stripe_color(
+            offset=temperature_offset, max_offset=max_temperature_offset
+        )
+
+        row_year = f"{annual_emergence.year}"
+        row_temp = (
+            f"[{color}]█[/{color}]   {temperature:.1f}   ({temperature_offset:+.1f})"
+        )
         row_timeline = f"[dim]{' ' * 20}no data[/dim]"
-        if report.emergence_day is not None:
-            position = round((report.emergence_day - min_day) / (max_day - min_day) * 40)
-            row_timeline = f"{' ' * position}[{color}]●[/{color}] {format_day_of_year(report.year, report.emergence_day)}"
-        row_count = f"{report.observation_count}"
+        if annual_emergence.emergence_day is not None:
+            position = round(
+                (annual_emergence.emergence_day - min_day) / (max_day - min_day) * 40
+            )
+            row_timeline = f"{' ' * position}[{color}]●[/{color}] {format_day_of_year(annual_emergence.year, annual_emergence.emergence_day)}"
+        row_count = f"{annual_emergence.observation_count}"
         table.add_row(row_year, row_temp, row_timeline, row_count)
-        
-    shift_rate = f"{shift_report.slope:+.1f} days / °C"
-    correlation = f"r = {shift_report.correlation:.2f} (R² = {shift_report.correlation ** 2:.2f}, n = {shift_report.n_years} years)"
+
+    shift_rate = f"{phenology_shift.slope:+.1f} days / °C"
+    correlation = f"r = {phenology_shift.correlation:.2f} (R² = {phenology_shift.correlation**2:.2f}, n = {phenology_shift.n_years} years)"
     content = f"Shift rate: {shift_rate}\nCorrelation: {correlation}\n"
-    panel = Panel(Group(table, content), title=f"PhenoShift: {taxon.canonical_name}", expand=False)
+    panel = Panel(
+        Group(table, content), title=f"PhenoShift: {taxon.canonical_name}", expand=False
+    )
     console.print(panel)
+
 
 def get_warming_stripe_color(offset: float, max_offset: float) -> str:
     if max_offset == 0:
@@ -101,18 +160,29 @@ def get_warming_stripe_color(offset: float, max_offset: float) -> str:
     index = round(normalized * (len(WARMING_COLORS) - 1))
     return WARMING_COLORS[index]
 
+
 def format_day_of_year(year: int, day_of_year: float) -> str:
     day = date(year, 1, 1) + timedelta(days=round(day_of_year) - 1)
     return day.strftime("%b %d")
 
-def plot_results(taxon: Taxon, shift_report: ShiftReport):
 
-    sorted_temps = sorted(shift_report.temperatures)
-    predicted_days = [shift_report.slope * t + shift_report.intercept for t in sorted_temps]
-    plt.scatter(shift_report.temperatures, shift_report.emergence_days,
-                c=shift_report.temperatures, cmap="RdBu_r", s=80, edgecolors="black",
-                linewidths=0.8, zorder=3)
-    label = f"Shift: {shift_report.slope:+.1f} days/°C\nR² = {shift_report.correlation ** 2:.2f} (r = {shift_report.correlation:.2f})"
+def plot_results(taxon: Taxon, phenology_shift: PhenologyShift):
+
+    sorted_temps = sorted(phenology_shift.temperatures)
+    predicted_days = [
+        phenology_shift.slope * t + phenology_shift.intercept for t in sorted_temps
+    ]
+    plt.scatter(
+        phenology_shift.temperatures,
+        phenology_shift.emergence_days,
+        c=phenology_shift.temperatures,
+        cmap="RdBu_r",
+        s=80,
+        edgecolors="black",
+        linewidths=0.8,
+        zorder=3,
+    )
+    label = f"Shift: {phenology_shift.slope:+.1f} days/°C\nR² = {phenology_shift.correlation**2:.2f} (r = {phenology_shift.correlation:.2f})"
     plt.plot(sorted_temps, predicted_days, color="crimson", linestyle="--", label=label)
     plt.legend()
     plt.grid(True, linestyle=":", alpha=0.5)
