@@ -12,6 +12,7 @@ from phenoshift.gbif import (
     build_species_match_parameters,
     resolve_name,
     parse_occurrences,
+    _slim_occurrence_data,
 )
 from phenoshift.models import Taxon
 
@@ -148,3 +149,35 @@ def test_mean_coordinates_per_occurrence_report():
     data = make_gbif_data_by_year()
     report = parse_occurrences(raw_data_by_year=data)
     assert report.mean_coordinates == (51.8, 7.2)
+
+
+def test_slim_occurrence_data():
+    raw = {
+        "results": [
+            {"decimalLatitude": 51.8, "decimalLongitude": 7.2, "recordedBy": "Joe"}
+        ],
+        "facets": [
+            {"field": "START_DAY_OF_YEAR", "counts": []},
+        ],
+    }
+    result = _slim_occurrence_data(data=raw)
+    assert result["facets"] == raw["facets"]
+    assert result["results"] == [
+        {
+            "decimalLatitude": 51.8,
+            "decimalLongitude": 7.2,
+        }
+    ]
+    
+def test_slim_occurrence_data_skips_missing_coordinates():
+    raw = {
+        "results": [
+            {"decimalLatitude": 51.8, "decimalLongitude": 7.2},
+            {"decimalLatitude": 52.8} 
+        ],
+        "facets": [
+            {"field": "START_DAY_OF_YEAR", "counts": []},
+        ],
+    }
+    result = _slim_occurrence_data(data=raw)
+    assert result["results"] == [raw["results"][0]]

@@ -50,22 +50,13 @@ def fetch_occurrences(
                 if cache.get(cache_key) is not None:
                     raw_data_by_year[year] = cache[cache_key]
                     continue
-                params = build_occurrences_search_parameters(
-                    taxon_key=taxon.taxon_key, country=country, year=year
+                data = _fetch_year_occurrences(
+                    session=session,
+                    taxon_key=taxon.taxon_key,
+                    country=country,
+                    year=year,
                 )
-                response = session.get(
-                    url=GBIF_SEARCH_OCCURRENCE_API_URL, params=params, timeout=30
-                )
-                response.raise_for_status()
-                data = response.json()
-                slim_results = []
-                for res in data["results"]:
-                    slim = {
-                        "decimalLatitude": res["decimalLatitude"],
-                        "decimalLongitude": res["decimalLongitude"],
-                    }
-                    slim_results.append(slim)
-                slim_data = {"results": slim_results, "facets": data["facets"]}
+                slim_data = _slim_occurrence_data(data=data)
                 raw_data_by_year[year] = slim_data
                 cache[cache_key] = slim_data
                 time.sleep(0.2)
@@ -73,6 +64,32 @@ def fetch_occurrences(
             save_cache(data=cache, cache_file=CACHE_FILE)
 
     return parse_occurrences(raw_data_by_year=raw_data_by_year)
+
+
+def _slim_occurrence_data(data: dict) -> dict:
+    slim_results = []
+    for res in data["results"]:
+        slim = {
+            "decimalLatitude": res.get("decimalLatitude"),
+            "decimalLongitude": res.get("decimalLongitude"),
+        }
+        if None in slim.values():
+           continue
+        slim_results.append(slim)
+    return {"results": slim_results, "facets": data["facets"]}
+
+
+def _fetch_year_occurrences(
+    session: requests.Session, taxon_key: int, country: str, year: int
+) -> dict:
+    params = build_occurrences_search_parameters(
+        taxon_key=taxon_key, country=country, year=year
+    )
+    response = session.get(
+        url=GBIF_SEARCH_OCCURRENCE_API_URL, params=params, timeout=30
+    )
+    response.raise_for_status()
+    return response.json()
 
 
 def parse_occurrences(raw_data_by_year: dict[int, dict]) -> SpeciesOccurrences:
