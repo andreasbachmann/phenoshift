@@ -1,7 +1,7 @@
 [project]
 name = "phenoshift"
 version = "0.1.0"
-description = "Add your description here"
+description = "Analyze how spring temperatures shift species emergence timing using GBIF and Open-Meteo data"
 readme = "README.md"
 authors = [
     { name = "Andreas Bachmann", email = "github.prolonged@turinturambar.com" }
