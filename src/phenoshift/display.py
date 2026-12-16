@@ -6,6 +6,7 @@ from rich.console import Console, Group
 from rich.panel import Panel
 from rich.table import Table
 
+from phenoshift.config import SPRING_END, SPRING_START
 from phenoshift.models import AnnualEmergence, PhenologyShift, Taxon
 
 WARMING_COLORS = [
@@ -31,7 +32,7 @@ def display_results(
 ) -> None:
 
     mean_temperature = mean(temperatures.values())
-    max_temperature_offset = max(
+    max_temperature_anomaly = max(
         abs(t - mean_temperature) for t in temperatures.values()
     )
 
@@ -42,20 +43,20 @@ def display_results(
     table.add_column("year", justify="right")
     table.add_column("n", justify="right")
     table.add_column("temp °C", justify="right")
-    table.add_column("offset", justify="right")
+    table.add_column("anomaly", justify="right")
     table.add_column("emergence day timeline", no_wrap=True)
 
     for annual_emergence in annual_emergences:
         temperature = temperatures[annual_emergence.year]
-        temperature_offset = temperatures[annual_emergence.year] - mean_temperature
+        temperature_anomaly = temperatures[annual_emergence.year] - mean_temperature
         color = get_warming_stripe_color(
-            offset=temperature_offset, max_offset=max_temperature_offset
+            anomaly=temperature_anomaly, max_anomaly=max_temperature_anomaly
         )
 
         row_year = f"{annual_emergence.year}"
         row_count = f"{annual_emergence.observation_count:,}"
         row_temp = f"[{color}]██[/{color}]  {temperature:4.1f}"
-        row_offset = f"{round(temperature_offset, 1) + 0.0:+5.1f}"
+        row_anomaly = f"{round(temperature_anomaly, 1) + 0.0:+5.1f}"
         row_timeline = f"[dim]   —   |{'·' * (TIMELINE_WIDTH)}|[/dim]"
         if annual_emergence.emergence_day is not None:
             if max_day == min_day:
@@ -76,21 +77,23 @@ def display_results(
                 f"{day_label} [dim]|{left_dots}[/dim]{dot}[dim]{right_dots}|[/dim]"
             )
 
-        table.add_row(row_year, row_count, row_temp, row_offset, row_timeline)
+        table.add_row(row_year, row_count, row_temp, row_anomaly, row_timeline)
 
     shift_rate = f"{phenology_shift.slope:+.1f} days / °C"
     correlation = f"r = {phenology_shift.correlation:.2f} (R² = {phenology_shift.correlation**2:.2f}, n = {phenology_shift.n_years} years)"
     content = f"Shift rate: {shift_rate}\nCorrelation: {correlation}"
+    note = f"[dim]temp °C: mean of {SPRING_START} to {SPRING_END} · anomaly: diff from period mean {mean_temperature:.1f} °C[/dim]"
     panel = Panel(
-        Group(table, content), title=f"PhenoShift: {taxon.canonical_name}", expand=False
+        Group(table, content), title=f"PhenoShift: {taxon.canonical_name}",
+        subtitle=note, expand=False
     )
     console.print(panel)
 
 
-def get_warming_stripe_color(offset: float, max_offset: float) -> str:
-    if max_offset == 0:
+def get_warming_stripe_color(anomaly: float, max_anomaly: float) -> str:
+    if max_anomaly == 0:
         return WARMING_COLORS[len(WARMING_COLORS) // 2]
-    normalized = (offset / max_offset + 1) / 2
+    normalized = (anomaly / max_anomaly + 1) / 2
     index = round(normalized * (len(WARMING_COLORS) - 1))
     return WARMING_COLORS[index]
 
