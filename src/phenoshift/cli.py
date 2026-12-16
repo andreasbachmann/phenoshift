@@ -5,7 +5,7 @@ import click
 import requests
 from rich.console import Console
 
-from phenoshift.config import SPRING_END, SPRING_START
+from phenoshift.config import MIN_YEARS, SPRING_END, SPRING_START
 from phenoshift.display import display_results
 from phenoshift.gbif import GBIFError, fetch_occurrences, resolve_name
 from phenoshift.pheno import (
@@ -116,6 +116,11 @@ def validate_inputs(country: str, start_year: int, end_year: int) -> str:
         raise click.ClickException(
             f"Start year {start_year} cannot be later than end year {end_year}"
         )
-    if end_year > date.today().year:
-        raise click.ClickException(f"End year {end_year} cannot be in the future")
+    if (end_year - start_year) + 1 < MIN_YEARS:
+        raise click.ClickException(f"Minimum range is {MIN_YEARS}")
+
+    if end_year >= date.today().year:
+        raise click.ClickException(
+            f"Invalid end year was provided: {end_year}. Only completed years are allowed."
+        )
     return country

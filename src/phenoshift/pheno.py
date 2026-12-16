@@ -1,9 +1,7 @@
 import statistics
 
+from phenoshift.config import MIN_OBSERVATIONS, MIN_YEARS
 from phenoshift.models import AnnualEmergence, PhenologyShift
-
-MIN_OBSERVATIONS = 10
-MIN_YEARS = 3
 
 
 class TooFewValidYearsError(Exception):

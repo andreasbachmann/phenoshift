@@ -84,8 +84,10 @@ def display_results(
     content = f"Shift rate: {shift_rate}\nCorrelation: {correlation}"
     note = f"[dim]temp °C: mean of {SPRING_START} to {SPRING_END} · anomaly: diff from period mean {mean_temperature:.1f} °C[/dim]"
     panel = Panel(
-        Group(table, content), title=f"PhenoShift: {taxon.canonical_name}",
-        subtitle=note, expand=False
+        Group(table, content),
+        title=f"PhenoShift: {taxon.canonical_name}",
+        subtitle=note,
+        expand=False,
     )
     console.print(panel)
 
