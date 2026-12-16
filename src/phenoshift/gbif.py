@@ -11,7 +11,6 @@ GBIF_MATCH_SPECIES_API_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SEARCH_OCCURRENCE_API_URL = "https://api.gbif.org/v1/occurrence/search"
 MIN_CONFIDENCE = 80
 PAGE_SIZE = 100
-MAX_PAGES_PER_YEAR = 5
 USER_AGENT = "phenoshift/0.1.0 (contact: github.prolonged@turinturambar.com)"
 CACHE_FILE = Path(".occurrence_cache.json")
 
@@ -42,7 +41,7 @@ def fetch_occurrences(
 
     raw_data_by_year = {}
     cache = load_cache(CACHE_FILE)
-    with requests.session() as session:
+    with requests.Session() as session:
         session.headers.update({"User-Agent": USER_AGENT})
         try:
             for year in range(start_year, end_year + 1):
@@ -93,7 +92,7 @@ def _fetch_year_occurrences(
 
 
 def parse_occurrences(raw_data_by_year: dict[int, dict]) -> SpeciesOccurrences:
-    """Filter occurrences based on principles"""
+    """Parse raw occurrence data from GBIF into SpeciesOccurrences"""
     coordinates: set[tuple[float, float]] = set()
     sighting_days_by_year = {}
     for year, data in raw_data_by_year.items():
@@ -123,7 +122,7 @@ def resolve_name(name: str) -> Taxon:
     """Resolves the name of a particular species,
     saves key data inside the Taxon dataclass"""
     params = build_species_match_parameters(name=name)
-    headers = {"USER-AGENT": USER_AGENT}
+    headers = {"User-Agent": USER_AGENT}
     response = requests.get(
         headers=headers, url=GBIF_MATCH_SPECIES_API_URL, params=params, timeout=30
     )
@@ -135,45 +134,34 @@ def resolve_name(name: str) -> Taxon:
 def build_occurrences_search_parameters(
     taxon_key: int, country: str, year: int
 ) -> dict:
-    """Builds the params dict to hand off to requests.get,
-    with all necessary filters for the occurrences search"""
-    parameters = {}
-    parameters["taxonKey"] = taxon_key
-    parameters["country"] = country
-    parameters["year"] = year
-    parameters["occurrenceStatus"] = "PRESENT"
-    parameters["basisOfRecord"] = [
-        "OBSERVATION",
-        "HUMAN_OBSERVATION",
-        "MACHINE_OBSERVATION",
-    ]
-    parameters["hasCoordinate"] = True
-    parameters["hasGeospatialIssue"] = False
-    parameters["facet"] = "startDayOfYear"
-    parameters["facetLimit"] = 366
-    parameters["limit"] = PAGE_SIZE
-    return parameters
+    """Build the params dict of the request to the GBIF occurrence search"""
+    return {
+        "taxonKey": taxon_key,
+        "country": country,
+        "year": year,
+        "occurrenceStatus": "PRESENT",
+        "basisOfRecord": ["OBSERVATION", "HUMAN_OBSERVATION", "MACHINE_OBSERVATION"],
+        "hasCoordinate": True,
+        "hasGeospatialIssue": False,
+        "facet": "startDayOfYear",
+        "facetLimit": 366,
+        "limit": PAGE_SIZE,
+    }
 
 
 def build_species_match_parameters(name: str) -> dict:
-    """Builds the params dict to hand off to requests.get,
-    with all necessary filters for the species match"""
-    parameters = {}
-
+    """Build the params dict of the request to the GBIF species match"""
     if not isinstance(name, str):
         raise InvalidNameError(
             "Invalid species name was given. Please provide a valid species name."
         )
 
     name = name.strip()
-
     if name == "":
         raise InvalidNameError(
             "Invalid species name was given. Please provide a valid species name."
         )
-
-    parameters["scientificName"] = name
-    return parameters
+    return {"scientificName": name}
 
 
 def parse_taxon(data: dict) -> Taxon:

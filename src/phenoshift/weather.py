@@ -1,6 +1,5 @@
 from statistics import mean
 from pathlib import Path
-import json
 
 import requests
 
@@ -15,7 +14,7 @@ def fetch_spring_temperatures(
     latitude: float, longitude: float, start_year: int, end_year: int
 ) -> dict[int, float]:
     """Fetching average spring temperature per year from open meteo"""
-    with requests.session() as session:
+    with requests.Session() as session:
         session.headers.update({"User-Agent": USER_AGENT})
         mean_spring_temperature_by_year = {}
         cache = load_cache(CACHE_FILE)
@@ -49,14 +48,14 @@ def fetch_spring_temperatures(
 def build_meteo_archive_parameters(
     latitude: float, longitude: float, start_date: str, end_date: str
 ) -> dict:
-    """Build parameters for requests.get call to query historic weahter data"""
-    parameters = {}
-    parameters["latitude"] = latitude
-    parameters["longitude"] = longitude
-    parameters["start_date"] = start_date
-    parameters["end_date"] = end_date
-    parameters["daily"] = "temperature_2m_mean"
-    return parameters
+    """Build params for the request to OpenMeteo to query historic weather data"""
+    return {
+        "latitude": latitude,
+        "longitude": longitude,
+        "start_date": start_date,
+        "end_date": end_date,
+        "daily": "temperature_2m_mean",
+    }
 
 
 def parse_mean_spring_temperature(data: dict) -> float:

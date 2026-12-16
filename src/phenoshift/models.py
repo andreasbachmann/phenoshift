@@ -19,16 +19,13 @@ class SpeciesOccurrences:
 
     @property
     def mean_coordinates(self) -> tuple[float, float]:
-        latitude_values = [coord[0] for coord in self.coordinates]
-        longitude_values = [coord[1] for coord in self.coordinates]
+        latitude_values = [lat for lat, _ in self.coordinates]
+        longitude_values = [lon for _, lon in self.coordinates]
         return round(mean(latitude_values), 1), round(mean(longitude_values), 1)
 
     @property
     def total_count(self) -> int:
-        total = []
-        for days in self.sighting_days_by_year.values():
-            total.extend(days)
-        return len(total)
+        return sum(len(sightings) for sightings in self.sighting_days_by_year.values())
 
 
 @dataclass(frozen=True)

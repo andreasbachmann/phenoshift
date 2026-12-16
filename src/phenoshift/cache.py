@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 
 
-def save_cache(data: dict, cache_file: Path):
+def save_cache(data: dict, cache_file: Path) -> None:
     """Saves cache to disk"""
     with open(cache_file, mode="w", encoding="UTF-8") as file:
         json.dump(data, file, indent=2, sort_keys=True)

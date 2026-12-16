@@ -55,7 +55,7 @@ WARMING_COLORS = [
     "--end-year", type=int, required=True, help="The ending year for the search range"
 )
 @click.option("--plot", is_flag=True, help="Whether to also generate a plot")
-def main(name, country, start_year, end_year, plot) -> None:
+def main(name: str, country: str, start_year: int, end_year: int, plot: bool) -> None:
     console = Console()
     try:
         country = validate_inputs(country, start_year, end_year)
@@ -110,11 +110,9 @@ def main(name, country, start_year, end_year, plot) -> None:
     except StatisticsError as err:
         raise click.ClickException(f"Couldn't calculate statistics: {err}")
     except requests.HTTPError as err:
-        if err.response is not None and err.response.status_code == 400:
-            raise click.ClickException(f"Incorrect country code: {err}")    
         raise click.ClickException(f"API request failed: {err}")
     except requests.RequestException as err:
-        raise click.ClickException(f"Network error: {err}") 
+        raise click.ClickException(f"Network error: {err}")
 
 
 def display_results(
@@ -215,7 +213,7 @@ def plot_results(taxon: Taxon, phenology_shift: PhenologyShift) -> Path:
     return filepath
 
 
-def validate_inputs(country: str, start_year: int, end_year:  int) -> str:
+def validate_inputs(country: str, start_year: int, end_year: int) -> str:
     country = country.strip().upper()
     if len(country) != 2 or not country.isalpha():
         raise click.ClickException(
