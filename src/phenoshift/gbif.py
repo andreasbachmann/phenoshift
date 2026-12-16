@@ -12,7 +12,7 @@ GBIF_MATCH_SPECIES_API_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SEARCH_OCCURRENCE_API_URL = "https://api.gbif.org/v1/occurrence/search"
 MIN_CONFIDENCE = 80
 PAGE_SIZE = 100
-CACHE_FILE = Path(".occurrence_cache.json")
+CACHE_FILE = Path(".cache/occurrence_cache.json")
 
 
 class GBIFError(Exception):

@@ -7,7 +7,7 @@ from phenoshift.cache import load_cache, save_cache
 from phenoshift.config import SPRING_END, SPRING_START, USER_AGENT
 
 OPEN_METEO_ARCHIVE_API_URL = "https://archive-api.open-meteo.com/v1/archive"
-CACHE_FILE = Path(".weather_cache.json")
+CACHE_FILE = Path(".cache/weather_cache.json")
 
 
 class WeatherDataError(Exception):
