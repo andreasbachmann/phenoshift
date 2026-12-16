@@ -1,19 +1,20 @@
-import click
-from rich.console import Console
-from statistics import StatisticsError
 from datetime import date
-import requests
+from statistics import StatisticsError
 
-from phenoshift.gbif import GBIFError, resolve_name, fetch_occurrences
+import click
+import requests
+from rich.console import Console
+
+from phenoshift.config import SPRING_END, SPRING_START
+from phenoshift.display import display_results
+from phenoshift.gbif import GBIFError, fetch_occurrences, resolve_name
 from phenoshift.pheno import (
+    TooFewValidYearsError,
     calculate_annual_emergences,
     calculate_phenology_shift,
-    TooFewValidYearsError,
 )
-from phenoshift.weather import fetch_spring_temperatures, WeatherDataError
-from phenoshift.config import SPRING_START, SPRING_END
 from phenoshift.plotting import plot_results
-from phenoshift.display import display_results
+from phenoshift.weather import WeatherDataError, fetch_spring_temperatures
 
 
 @click.command()

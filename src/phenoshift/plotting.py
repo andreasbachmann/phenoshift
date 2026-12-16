@@ -2,7 +2,7 @@ from pathlib import Path
 
 from matplotlib import pyplot as plt
 
-from phenoshift.models import Taxon, PhenologyShift
+from phenoshift.models import PhenologyShift, Taxon
 
 PLOTS_DIR = Path("plots")
 

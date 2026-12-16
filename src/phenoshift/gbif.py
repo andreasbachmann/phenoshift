@@ -1,12 +1,12 @@
+import time
 from itertools import repeat
 from pathlib import Path
 
-import time
 import requests
 
-from phenoshift.models import Taxon, SpeciesOccurrences
 from phenoshift.cache import load_cache, save_cache
 from phenoshift.config import USER_AGENT
+from phenoshift.models import SpeciesOccurrences, Taxon
 
 GBIF_MATCH_SPECIES_API_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SEARCH_OCCURRENCE_API_URL = "https://api.gbif.org/v1/occurrence/search"

@@ -1,5 +1,5 @@
-from pathlib import Path
 import json
+from pathlib import Path
 
 
 def save_cache(data: dict, cache_file: Path) -> None:

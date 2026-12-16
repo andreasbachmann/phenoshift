@@ -1,6 +1,6 @@
 import pytest
 
-from phenoshift.weather import parse_mean_spring_temperature, WeatherDataError
+from phenoshift.weather import WeatherDataError, parse_mean_spring_temperature
 
 
 def make_weather_data(temperatures: list | None = None):

@@ -1,12 +1,12 @@
+from datetime import date, timedelta
 from statistics import mean
-from datetime import timedelta, date
 
-from rich.console import Console, Group
-from rich.table import Table
-from rich.panel import Panel
 from rich import box
+from rich.console import Console, Group
+from rich.panel import Panel
+from rich.table import Table
 
-from phenoshift.models import Taxon, AnnualEmergence, PhenologyShift
+from phenoshift.models import AnnualEmergence, PhenologyShift, Taxon
 
 WARMING_COLORS = [
     "#1d6fb8",

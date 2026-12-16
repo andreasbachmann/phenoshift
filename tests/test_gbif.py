@@ -2,17 +2,15 @@ import pytest
 import requests
 
 from phenoshift.gbif import (
-    SpeciesNotFoundError,
-    LowConfidenceMatchError,
     InvalidNameError,
+    LowConfidenceMatchError,
     NoOccurrencesFoundError,
-)
-from phenoshift.gbif import (
-    parse_taxon,
-    build_species_match_parameters,
-    resolve_name,
-    parse_occurrences,
+    SpeciesNotFoundError,
     _slim_occurrence_data,
+    build_species_match_parameters,
+    parse_occurrences,
+    parse_taxon,
+    resolve_name,
 )
 from phenoshift.models import Taxon
 

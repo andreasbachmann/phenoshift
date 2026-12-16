@@ -1,12 +1,12 @@
 import pytest
 
+from phenoshift.models import AnnualEmergence
 from phenoshift.pheno import (
-    calculate_annual_emergences,
-    calculate_phenology_shift,
     MIN_OBSERVATIONS,
     TooFewValidYearsError,
+    calculate_annual_emergences,
+    calculate_phenology_shift,
 )
-from phenoshift.models import AnnualEmergence
 
 
 def create_annual_emergence(
