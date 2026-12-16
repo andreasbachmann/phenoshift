@@ -19,7 +19,7 @@ WARMING_COLORS = [
     "#e6392e",
     "#c1121f",
 ]
-TIMELINE_WIDTH = 40
+TIMELINE_WIDTH = 60
 
 
 def display_results(
@@ -39,10 +39,11 @@ def display_results(
     min_day = min(days)
     max_day = max(days)
     table = Table(box=box.SIMPLE_HEAD)
-    table.add_column("year")
-    table.add_column("spring temp °C (offset)")
-    table.add_column("emergence day timeline")
-    table.add_column("occurrence count", justify="right")
+    table.add_column("year", justify="right")
+    table.add_column("n", justify="right")
+    table.add_column("temp °C", justify="right")
+    table.add_column("offset", justify="right")
+    table.add_column("emergence day timeline", no_wrap=True)
 
     for annual_emergence in annual_emergences:
         temperature = temperatures[annual_emergence.year]
@@ -52,24 +53,34 @@ def display_results(
         )
 
         row_year = f"{annual_emergence.year}"
-        row_temp = f"[{color}]█[/{color}]   {temperature:5.1f}   ({round(temperature_offset, 1) + 0.0:+5.1f})"
-        row_timeline = f"[dim]{' ' * (TIMELINE_WIDTH // 2)}no data[/dim]"
+        row_count = f"{annual_emergence.observation_count:,}"
+        row_temp = f"[{color}]██[/{color}]  {temperature:4.1f}"
+        row_offset = f"{round(temperature_offset, 1) + 0.0:+5.1f}"
+        row_timeline = f"[dim]   —   |{'·' * (TIMELINE_WIDTH)}|[/dim]"
         if annual_emergence.emergence_day is not None:
             if max_day == min_day:
-                position = TIMELINE_WIDTH // 2
+                position = (TIMELINE_WIDTH - 1) // 2
             else:
                 position = round(
                     (annual_emergence.emergence_day - min_day)
                     / (max_day - min_day)
-                    * TIMELINE_WIDTH
+                    * (TIMELINE_WIDTH - 1)
                 )
-            row_timeline = f"{' ' * position}[{color}]●[/{color}] {format_day_of_year(annual_emergence.year, annual_emergence.emergence_day)}"
-        row_count = f"{annual_emergence.observation_count:,}"
-        table.add_row(row_year, row_temp, row_timeline, row_count)
+            left_dots = f"{'·' * position}"
+            dot = f"[{color}]●[/{color}]"
+            right_dots = f"{'·' * (TIMELINE_WIDTH - 1 - position)}"
+            day_label = format_day_of_year(
+                annual_emergence.year, annual_emergence.emergence_day
+            )
+            row_timeline = (
+                f"{day_label} [dim]|{left_dots}[/dim]{dot}[dim]{right_dots}|[/dim]"
+            )
+
+        table.add_row(row_year, row_count, row_temp, row_offset, row_timeline)
 
     shift_rate = f"{phenology_shift.slope:+.1f} days / °C"
     correlation = f"r = {phenology_shift.correlation:.2f} (R² = {phenology_shift.correlation**2:.2f}, n = {phenology_shift.n_years} years)"
-    content = f"Shift rate: {shift_rate}\nCorrelation: {correlation}\n"
+    content = f"Shift rate: {shift_rate}\nCorrelation: {correlation}"
     panel = Panel(
         Group(table, content), title=f"PhenoShift: {taxon.canonical_name}", expand=False
     )

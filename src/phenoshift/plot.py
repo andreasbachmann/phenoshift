@@ -7,7 +7,13 @@ from phenoshift.models import PhenologyShift, Taxon
 PLOTS_DIR = Path("plots")
 
 
-def plot_results(taxon: Taxon, phenology_shift: PhenologyShift) -> Path:
+def plot_results(
+    country: str,
+    start_year: int,
+    end_year: int,
+    taxon: Taxon,
+    phenology_shift: PhenologyShift,
+) -> Path:
 
     sorted_temps = sorted(phenology_shift.temperatures)
     predicted_days = [
@@ -31,7 +37,13 @@ def plot_results(taxon: Taxon, phenology_shift: PhenologyShift) -> Path:
     plt.ylabel("Emergence Day")
     plt.title(f"PhenoShift for {taxon.canonical_name}")
     PLOTS_DIR.mkdir(exist_ok=True)
-    filename = f"{taxon.canonical_name.lower().replace(' ', '_')}_phenoshift.png"
+    attributes = [
+        taxon.canonical_name.lower().replace(" ", "-"),
+        country.lower(),
+        f"{start_year}-{end_year}",
+        "phenoshift.png",
+    ]
+    filename = "_".join(attributes)
     filepath = PLOTS_DIR / filename
     plt.savefig(filepath, dpi=300, bbox_inches="tight")
     plt.close()

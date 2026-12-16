@@ -13,7 +13,7 @@ from phenoshift.pheno import (
     calculate_annual_emergences,
     calculate_phenology_shift,
 )
-from phenoshift.plotting import plot_results
+from phenoshift.plot import plot_results
 from phenoshift.weather import WeatherDataError, fetch_spring_temperatures
 
 
@@ -79,7 +79,6 @@ def main(name: str, country: str, start_year: int, end_year: int, plot: bool) ->
                 annual_emergences=annual_emergences,
                 spring_temperatures=spring_temperatures,
             )
-
         display_results(
             console=console,
             taxon=taxon,
@@ -88,7 +87,13 @@ def main(name: str, country: str, start_year: int, end_year: int, plot: bool) ->
             phenology_shift=phenology_shift,
         )
         if plot:
-            filepath = plot_results(taxon=taxon, phenology_shift=phenology_shift)
+            filepath = plot_results(
+                country=country,
+                start_year=start_year,
+                end_year=end_year,
+                taxon=taxon,
+                phenology_shift=phenology_shift,
+            )
             console.print(f"> saved the plot at {filepath}")
 
     except (GBIFError, TooFewValidYearsError, WeatherDataError) as err:
