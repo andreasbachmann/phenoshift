@@ -6,12 +6,12 @@ import requests
 
 from phenoshift.models import Taxon, SpeciesOccurrences
 from phenoshift.cache import load_cache, save_cache
+from phenoshift.config import USER_AGENT
 
 GBIF_MATCH_SPECIES_API_URL = "https://api.gbif.org/v2/species/match"
 GBIF_SEARCH_OCCURRENCE_API_URL = "https://api.gbif.org/v1/occurrence/search"
 MIN_CONFIDENCE = 80
 PAGE_SIZE = 100
-USER_AGENT = "phenoshift/0.1.0 (contact: github.prolonged@turinturambar.com)"
 CACHE_FILE = Path(".occurrence_cache.json")
 
 
@@ -103,9 +103,9 @@ def parse_occurrences(raw_data_by_year: dict[int, dict]) -> SpeciesOccurrences:
 
         days = []
         if data["facets"]:
-            for counts in data["facets"][0]["counts"]:
-                day = int(counts["name"])
-                count = counts["count"]
+            for entry in data["facets"][0]["counts"]:
+                day = int(entry["name"])
+                count = entry["count"]
                 days.extend(repeat(day, count))
 
         sighting_days_by_year[year] = days

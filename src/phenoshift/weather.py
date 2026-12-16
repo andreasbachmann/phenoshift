@@ -4,9 +4,9 @@ from pathlib import Path
 import requests
 
 from phenoshift.cache import load_cache, save_cache
+from phenoshift.config import USER_AGENT, SPRING_START, SPRING_END
 
 OPEN_METEO_ARCHIVE_API_URL = "https://archive-api.open-meteo.com/v1/archive"
-USER_AGENT = "phenoshift/0.1.0 (contact: github.prolonged@turinturambar.com)"
 CACHE_FILE = Path(".weather_cache.json")
 
 
@@ -32,8 +32,8 @@ def fetch_spring_temperatures(
                 params = build_meteo_archive_parameters(
                     latitude=latitude,
                     longitude=longitude,
-                    start_date=f"{year}-03-01",
-                    end_date=f"{year}-04-15",
+                    start_date=f"{year}-{SPRING_START}",
+                    end_date=f"{year}-{SPRING_END}",
                 )
                 response = session.get(
                     url=OPEN_METEO_ARCHIVE_API_URL, params=params, timeout=30
