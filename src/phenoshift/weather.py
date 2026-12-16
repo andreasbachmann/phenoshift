@@ -10,6 +10,10 @@ USER_AGENT = "phenoshift/0.1.0 (contact: github.prolonged@turinturambar.com)"
 CACHE_FILE = Path(".weather_cache.json")
 
 
+class WeatherDataError(Exception):
+    pass
+
+
 def fetch_spring_temperatures(
     latitude: float, longitude: float, start_year: int, end_year: int
 ) -> dict[int, float]:
@@ -18,29 +22,32 @@ def fetch_spring_temperatures(
         session.headers.update({"User-Agent": USER_AGENT})
         mean_spring_temperature_by_year = {}
         cache = load_cache(CACHE_FILE)
-        for year in range(start_year, end_year + 1):
-            cache_key = f"{year},{latitude},{longitude}"
-            if cache.get(cache_key) is not None:
-                mean_spring_temperature_by_year[year] = cache[cache_key]
-                continue
+        try:
+            for year in range(start_year, end_year + 1):
+                cache_key = f"{year},{latitude},{longitude}"
+                if cache.get(cache_key) is not None:
+                    mean_spring_temperature_by_year[year] = cache[cache_key]
+                    continue
 
-            params = build_meteo_archive_parameters(
-                latitude=latitude,
-                longitude=longitude,
-                start_date=f"{year}-03-01",
-                end_date=f"{year}-04-15",
-            )
-            response = session.get(
-                url=OPEN_METEO_ARCHIVE_API_URL, params=params, timeout=30
-            )
-            response.raise_for_status()
-            weather_data = response.json()
-            mean_spring_temperature = parse_mean_spring_temperature(data=weather_data)
-            mean_spring_temperature_by_year[year] = mean_spring_temperature
+                params = build_meteo_archive_parameters(
+                    latitude=latitude,
+                    longitude=longitude,
+                    start_date=f"{year}-03-01",
+                    end_date=f"{year}-04-15",
+                )
+                response = session.get(
+                    url=OPEN_METEO_ARCHIVE_API_URL, params=params, timeout=30
+                )
+                response.raise_for_status()
+                weather_data = response.json()
+                mean_spring_temperature = parse_mean_spring_temperature(
+                    data=weather_data
+                )
+                mean_spring_temperature_by_year[year] = mean_spring_temperature
 
-            cache[cache_key] = mean_spring_temperature
-
-        save_cache(data=cache, cache_file=CACHE_FILE)
+                cache[cache_key] = mean_spring_temperature
+        finally:
+            save_cache(data=cache, cache_file=CACHE_FILE)
 
     return mean_spring_temperature_by_year
 
@@ -61,5 +68,9 @@ def build_meteo_archive_parameters(
 def parse_mean_spring_temperature(data: dict) -> float:
     """Return valid rounded mean temperature value"""
     temperatures = data["daily"].get("temperature_2m_mean")
+    if not temperatures:
+        raise WeatherDataError("Missing daily temperature weather data from OpenMeteo")
     valid_temperatures = [temp for temp in temperatures if temp is not None]
+    if not valid_temperatures:
+        raise WeatherDataError("No valid temperature data available")
     return round(mean(valid_temperatures), 1)

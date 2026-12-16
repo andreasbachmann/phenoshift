@@ -16,7 +16,7 @@ from phenoshift.pheno import (
     calculate_phenology_shift,
     TooFewValidYearsError,
 )
-from phenoshift.weather import fetch_spring_temperatures
+from phenoshift.weather import fetch_spring_temperatures, WeatherDataError
 
 PLOTS_DIR = Path("plots")
 WARMING_COLORS = [
@@ -94,18 +94,19 @@ def main(name: str, country: str, start_year: int, end_year: int, plot: bool) ->
                 annual_emergences=annual_emergences,
                 spring_temperatures=spring_temperatures,
             )
-            display_results(
-                console=console,
-                taxon=taxon,
-                annual_emergences=annual_emergences,
-                temperatures=spring_temperatures,
-                phenology_shift=phenology_shift,
-            )
+
+        display_results(
+            console=console,
+            taxon=taxon,
+            annual_emergences=annual_emergences,
+            temperatures=spring_temperatures,
+            phenology_shift=phenology_shift,
+        )
         if plot:
             filepath = plot_results(taxon=taxon, phenology_shift=phenology_shift)
             console.print(f"> saved the plot at {filepath}")
 
-    except (GBIFError, TooFewValidYearsError) as err:
+    except (GBIFError, TooFewValidYearsError, WeatherDataError) as err:
         raise click.ClickException(str(err))
     except StatisticsError as err:
         raise click.ClickException(f"Couldn't calculate statistics: {err}")
